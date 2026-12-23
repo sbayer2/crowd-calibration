@@ -173,3 +173,16 @@ match, a Polymarket price within 10 minutes before the T−5 snapshot time, or a
 - **Found, not fixed.** 5 games from 12-20 to 12-23 found no Polymarket candidate. Polymarket now names two teams
   "St. Louis Blues" and "Montreal Canadiens", while The Odds API uses "St Louis Blues" and "Montréal Canadiens", so the
   substring rule fails. Any matching change waits for the user.
+
+## Amendment 2026-12-23, 18:00 CST (Polymarket name matching without accents or periods; operational)
+- **Case.** The 5 games in the amendment above (12-20 to 12-23) found no candidate. Polymarket now lists "St. Louis
+  Blues" and "Montreal Canadiens", while The Odds API lists "St Louis Blues" and "Montréal Canadiens", so the substring
+  test failed. Earlier games matched while Polymarket used other forms of the names.
+- **Fix (approved by the user, 12-23).** `team_in` in `live_odds.py` compares both names with accents and periods
+  removed ("Montréal" -> "Montreal", "St. Louis" -> "St Louis"). All the other conditions are unchanged: a start within
+  3 hours, both teams in away/home order, exactly one candidate, and the 10-18 state-tag rule. The rule is general and
+  applies to every arm `live_odds.py` serves. It only widens matching, and games already matched are not re-matched.
+- **Effect.** All 5 games matched their markets (the titles agree with both teams and the date), with 474 of 474
+  matched. No game matched before this change has a different market now. 9b went from 34 to 39 usable; experiment 9
+  is unchanged at 341. Only `counts` has been run. As with the 10-18 fix, this was written after the games' results
+  existed, and the results are Polymarket's own resolutions.

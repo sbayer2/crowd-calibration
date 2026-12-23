@@ -39,6 +39,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -388,8 +389,16 @@ def status() -> None:
           f"credits left {st.get('remaining')}; calls by day {st.get('calls')}")
 
 
+def plain(s: str) -> str:
+    """A name without accents or periods: "Montréal" -> "Montreal", "St. Louis" -> "St Louis" (amendment 2026-12-23)."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", s.replace(".", "")).strip()
+
+
 def team_in(name: str, team: str) -> bool:
-    """A Polymarket outcome name inside an Odds API team name; a trailing state tag ("Miami (FL)") may be dropped."""
+    """A Polymarket outcome name inside an Odds API team name, compared without accents or periods; a trailing state
+    tag ("Miami (FL)") may be dropped."""
+    name, team = plain(name), plain(team)
     return name in team or re.sub(r" \([A-Z]{2}\)$", "", name) in team
 
 
