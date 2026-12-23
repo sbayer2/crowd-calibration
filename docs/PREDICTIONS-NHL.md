@@ -186,3 +186,15 @@ match, a Polymarket price within 10 minutes before the T−5 snapshot time, or a
   matched. No game matched before this change has a different market now. 9b went from 34 to 39 usable; experiment 9
   is unchanged at 341. Only `counts` has been run. As with the 10-18 fix, this was written after the games' results
   existed, and the results are Polymarket's own resolutions.
+
+## Amendment 2026-12-23, 18:30 CST (5-minute Polymarket history for 9b games whose 1-minute history expired)
+- **Decision (the user's, 12-23).** For 9b games whose 1-minute history had expired before the 12-23 switch, the
+  5-minute buckets of the same API are used. A one-off command, `live_odds.py --sport nhl collect-poly-5m`, fetches
+  them for games from 2026-12-06 (`POLY_5M_FROM`) that still had no record. Each record carries `"bucket_s": 300`.
+  Nothing else changes: the 30-hour range, the price taken at each bucket's start, the result, the matching, and the
+  10-minute staleness rule at T−5.
+- **Scope.** Only 9b games. Experiment 9 (to 12-05) is left as collected: its 2 games with a T−5 but no Polymarket
+  record stay dropped ("no unique Polymarket match"), so every experiment-9 price comes from 1-minute data.
+- **Effect.** 50 games got 5-minute records (12-06 to 12-15), with 524 of 524 matched. Most of them have no Pinnacle T−5
+  (the Mac was off on those evenings), so 9b went from 39 to 40 usable. Only `counts` has been run.
+- How 9b's analysis treats the 5-minute records (pooled, or also reported without them) is set in the 9b amendment.

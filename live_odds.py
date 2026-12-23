@@ -402,11 +402,12 @@ def team_in(name: str, team: str) -> bool:
     return name in team or re.sub(r" \([A-Z]{2}\)$", "", name) in team
 
 
-POLY_HIST = "https://data-api.polymarket.com/v2/prices-history?tokenId={token}&start={a}&end={b}&bucketSeconds=60"
+POLY_HIST = "https://data-api.polymarket.com/v2/prices-history?tokenId={token}&start={a}&end={b}&bucketSeconds={s}"
+POLY_5M_FROM = "2026-12-06"            # 5-minute backfill: 9b games only (amendment 2026-12-23, 18:30)
 
 
-def poly_history(token: str, a: dt.datetime, b: dt.datetime) -> list[dict[str, float]]:
-    """1-minute price history of one outcome token, stored as [{"t", "p"}] as before.
+def poly_history(token: str, a: dt.datetime, b: dt.datetime, bucket: int = 60) -> list[dict[str, float]]:
+    """1-minute (or `bucket`-second) price history of one outcome token, stored as [{"t", "p"}] as before.
 
     Polymarket retired clob.polymarket.com/prices-history (HTTP 410) around 2026-12-10; this is its replacement. Each
     point is the price at the start of its minute (checked against stored CLOB histories, 2026-12-23), so a point at
@@ -414,16 +415,20 @@ def poly_history(token: str, a: dt.datetime, b: dt.datetime) -> list[dict[str, f
     empty at this resolution.
     """
     import braves
-    r = braves.get(POLY_HIST.format(token=token, a=int(a.timestamp()), b=int(b.timestamp()))) or {}
+    r = braves.get(POLY_HIST.format(token=token, a=int(a.timestamp()), b=int(b.timestamp()), s=bucket)) or {}
     if r.get("pagination", {}).get("has_more"):
         raise ValueError(f"price history for {token[:12]} is paged; not handled")
     # Only true 1-minute buckets: the API appends raw points (resolution_seconds 0) at the range's end, and on a resolved
     # market one of them can carry the settlement price (1.0 at 18:59:11 before a 19:00 start, seen 2026-12-23).
-    return [{"t": x["timestamp"], "p": x["price"]} for x in r.get("data", []) if x.get("resolution_seconds") == 60]
+    return [{"t": x["timestamp"], "p": x["price"]} for x in r.get("data", []) if x.get("resolution_seconds") == bucket]
 
 
-def collect_poly() -> None:
-    """After games: match each game to its Polymarket moneyline, store the 1-minute price history and the result."""
+def collect_poly(bucket: int = 60, since: str | None = None) -> None:
+    """After games: match each game to its Polymarket moneyline, store the 1-minute price history and the result.
+
+    With bucket=300 and since (a CT date), a one-off backfill of games whose 1-minute history had expired; each such
+    record carries "bucket_s": 300 so the analysis can tell them apart.
+    """
     import braves
     snaps = [json.loads(l) for l in (OUT / "snapshots.jsonl").open()]
     games = {e["id"]: e for s in snaps for e in s["events"]}
@@ -432,7 +437,8 @@ def collect_poly() -> None:
     poly = load("poly.json", {})
     t = now()
     retry = lambda g: g["id"] not in poly or (poly[g["id"]].get("away_won") is None and iso(g["commence_time"]) > t - dt.timedelta(days=POLY_RETRY_DAYS))
-    todo = [g for g in games.values() if retry(g) and iso(g["commence_time"]) < t - dt.timedelta(hours=5)]
+    todo = [g for g in games.values() if retry(g) and iso(g["commence_time"]) < t - dt.timedelta(hours=5)
+            and (since is None or local_day(g) >= since)]
     if not todo:
         print("nothing new to collect")
         return
@@ -480,13 +486,15 @@ def collect_poly() -> None:
         prices = [float(p) for p in json.loads(m["outcomePrices"])]
         start = iso(g["commence_time"])
         token_away = json.loads(m["clobTokenIds"])[0]
-        hist = poly_history(token_away, start - dt.timedelta(hours=30), start)
+        hist = poly_history(token_away, start - dt.timedelta(hours=30), start, bucket)
         if not hist:                                                                   # 1-minute data gone or not yet there:
             skipped += 1                                                               # leave the game for a later retry
             continue
         poly[g["id"]] = {"market_id": str(m["id"]), "title": m["question"], "closed": m.get("closed"),
                          "away_won": int(prices[0] == 1.0) if sorted(prices) == [0.0, 1.0] else None,
                          "volume": float(m.get("volume") or 0), "history_away": hist}
+        if bucket != 60:
+            poly[g["id"]]["bucket_s"] = bucket
     save("poly.json", poly)
     ok = sum(1 for v in poly.values() if "market_id" in v)
     print(f"Polymarket: {len(todo)} new games; matched {ok} of {len(poly)} total"
@@ -541,8 +549,9 @@ def collect_scores() -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--sport", choices=tuple(SPORTS), default="nhl")
-    ap.add_argument("cmd", choices=("tick", "status", "collect-poly", "collect-scores"))
+    ap.add_argument("cmd", choices=("tick", "status", "collect-poly", "collect-poly-5m", "collect-scores"))
     a = ap.parse_args()
     SPORT, OUT = a.sport, ROOT / "runs" / a.sport
     API = f"https://api.the-odds-api.com/v4/sports/{SPORTS[a.sport]['key']}/"
-    {"tick": tick, "status": status, "collect-poly": collect_poly, "collect-scores": collect_scores}[a.cmd]()
+    {"tick": tick, "status": status, "collect-poly": collect_poly, "collect-scores": collect_scores,
+     "collect-poly-5m": lambda: collect_poly(300, POLY_5M_FROM)}[a.cmd]()
