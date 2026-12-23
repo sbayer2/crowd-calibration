@@ -162,6 +162,80 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(self.res["pooled"]["n"], sum(len(rows) for rows, _ in self.data.values()))
         self.assertEqual(set(self.res["J4"]), set(A.CONFIGS))
 
+    def test_9b_is_not_scored_before_its_close(self):
+        self.assertIn("skipped", self.res["nhl9b"])                             # NOW is 12-10, before 04-10
+        self.assertNotIn("replication", self.res)
+        self.assertTrue(all(r["day"] < A.NHL_9B_DAYS[0] for r in self.data["nhl"][0]))
+
+
+class Replication(unittest.TestCase):
+    """Experiment 9b (ADC-019): a season-long NHL world, scored after 04-10. Same synthetic mechanism in both windows,
+    so every verdict should replicate; 9b games are never pooled with experiment 9."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = cls.root = Path(cls.tmp.name)
+        world(root, "nhl", 1600, dt.datetime(2026, 10, 7, 23, tzinfo=dt.timezone.utc), random.Random(12), plant=False)
+        cls.now = dt.datetime(2027, 4, 20, tzinfo=dt.timezone.utc)
+        cls.res = A.report(root, b=100, now=cls.now)
+        cls.rows9b = A.load_9b(root, cls.now)[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_windows_are_disjoint_and_bounded(self):
+        self.assertTrue(all(A.NHL_9B_DAYS[0] <= r["day"] <= A.NHL_9B_DAYS[1] for r in self.rows9b))
+        self.assertEqual(self.res["nhl9b"]["n"], len(self.rows9b))
+        self.assertLess(self.res["nhl"]["n"] + self.res["nhl9b"]["n"], 1600)    # games after 04-10 are in neither
+        self.assertNotIn("pooled", self.res)                                    # one sport only: 9b is not pooled
+
+    def test_known_verdicts_match_and_estimates_agree(self):
+        rep = self.res["replication"]
+        for k in ("C1", "C3", *(f"J3 {c}" for c in A.CONFIGS)):
+            self.assertEqual((rep[k]["9"], rep[k]["9b"], rep[k]["verdict_match"]), (True, True, True), k)
+            self.assertTrue(rep[k]["consistent"], k)                            # same mechanism in both windows
+            self.assertTrue(rep[k]["estimates"], k)
+        self.assertEqual({k for k in rep}, {k for k in self.res["nhl"] if k[:1] in "CJ"})
+        self.assertNotIn("replicated", json.dumps(rep))                         # no overall pass/fail anywhere
+
+    def test_scoring_9b_leaves_experiment_9_unchanged(self):
+        before = A.report(self.root, b=100, now=dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc))
+        self.assertIn("skipped", before["nhl9b"])
+        ref = self.root / "ref.json"
+        ref.write_text(json.dumps(before, default=str))
+        after = A.report(self.root, b=100, now=self.now, ref=ref)
+        self.assertEqual(after["exp9_vs_reference"], "identical")
+        bad = json.loads(ref.read_text())
+        bad["nhl"]["C1"]["rho"] += 0.001
+        ref.write_text(json.dumps(bad))
+        self.assertEqual(A.check_reference(after["nhl"], ref), ["C1"])            # reported, and the file is left as it was
+        self.assertEqual(json.loads(ref.read_text())["nhl"]["C1"]["rho"], bad["nhl"]["C1"]["rho"])
+
+    def test_verdict_reads_each_measure_kind(self):
+        self.assertEqual(A.verdict({"holds": False}), False)
+        self.assertEqual(A.verdict({"reading": "no difference", "holds": True}), "no difference")
+        self.assertEqual(A.verdict({"descriptive": True, "holds": True}), "descriptive")
+        r = A.replication({"C3": {"descriptive": True}, "C1": {"holds": True}}, {"C3": {"holds": True}, "C1": {"holds": False}})
+        self.assertEqual((r["C3"]["verdict_match"], r["C3"]["consistent"]), ("descriptive", "descriptive"))
+        self.assertFalse(r["C1"]["verdict_match"])
+
+    def test_consistency_uses_both_samples_errors(self):
+        same = A.consistency((0.10, (0.00, 0.20)), (0.12, (0.02, 0.22)))
+        self.assertTrue(same["consistent"])
+        self.assertAlmostEqual(same["diff"], 0.02)
+        far = A.consistency((0.10, (0.08, 0.12)), (0.30, (0.28, 0.32)))
+        self.assertFalse(far["consistent"])
+        se = ((0.20 / 3.92) ** 2 + (0.20 / 3.92) ** 2) ** 0.5
+        self.assertAlmostEqual(same["ci"][1] - same["ci"][0], 2 * 1.96 * se)
+
+    def test_flip_at_a_threshold_can_still_be_consistent(self):
+        # a verdict that flips at a CI edge (the seed-12 C2 case) need not be a real difference
+        r = A.replication({"C2": {"n": 9, "diff": 0.004, "ci": [0.0005, 0.0075], "reading": "worse out of fold"}},
+                          {"C2": {"n": 9, "diff": 0.003, "ci": [-0.001, 0.007], "reading": "no difference"}})
+        self.assertFalse(r["C2"]["verdict_match"])
+        self.assertTrue(r["C2"]["consistent"])
+
 
 if __name__ == "__main__":
     unittest.main()

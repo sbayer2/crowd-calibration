@@ -1,8 +1,9 @@
 """Score experiments 9 (NHL), 10 (MLB postseason) and 12 (NCAA football): docs/PREDICTIONS-NHL.md, -MLB.md, -NCAAF.md.
 
 Run `report` once, after collection closes (NHL 12-05 after ADC-015, MLB at the last World Series game, NCAA football
-12-05). Until
-then only `counts` is run on the real data: usable games and drop reasons, no measures (ADC-013).
+12-05). Until then only `counts` is run on the real data: usable games and drop reasons, no measures (ADC-013).
+Experiment 9b (ADC-019), the NHL replication sample 2026-12-06 to 2027-04-10, is its own sample: `report` scores it only
+once the date (Central) is past 04-10, then compares each verdict with experiment 9's (`replication` in the output).
 
     .venv/bin/python analyze_live.py counts
     .venv/bin/python analyze_live.py report                 # every measure, per sport and pooled; runs/live-analysis/
@@ -27,6 +28,7 @@ Choices the plans leave open, fixed here before any measure was computed on real
   - C3: the share of the T-60 gap each source closes by T-5, (move toward the other's T-60 price) / |gap|. Needs a
     Polymarket price at T-60 under the same 10-minute rule.
   - J1 pooled: partial correlations within sport, averaged with weights proportional to games.
+  - 9b (ADC-019): the same rules and code on its own window; never pooled with experiment 9 or MLB, and not in J4.
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ CT = ZoneInfo("America/Chicago")
 SPORTS = ("nhl", "mlb", "ncaaf")
 CONFIGS = ("noul_both", "bins_plain")
 NHL_DAYS = ("2026-10-06", "2026-12-05")                      # extended from 11-05 (ADC-015, 11-17)
+REFERENCE = Path("docs/reports/live-2026-12-23.json")         # experiment 9/12 report as run on 2026-12-23 (9b amendment)
+NHL_9B_DAYS = ("2026-12-06", "2027-04-10")                   # experiment 9b, replication to the regular season's end (ADC-019)
 PILOT_DAYS = {"2026-10-10", "2026-10-17"}                     # experiment 12's original two Saturdays
 POSTPONED = {"b9d2e07cf437b5643307aba274c45a74"}              # ALCS Game 4's first listing (MLB amendment, 10-17)
 T5, T60, POLY_STALE = (1, 12), (45, 70), 600
@@ -76,8 +80,9 @@ def poly_at(hist: list[dict[str, float]], t: dt.datetime) -> float | None:
     return max(ok, key=lambda x: x["t"])["p"] if ok else None
 
 
-def games(root: Path, sport: str, now: dt.datetime | None = None) -> tuple[list[dict[str, Any]], Counter]:
-    """Usable games (sorted by start) and the drop counts for one sport."""
+def games(root: Path, sport: str, now: dt.datetime | None = None,
+          days: tuple[str, str] = NHL_DAYS) -> tuple[list[dict[str, Any]], Counter]:
+    """Usable games (sorted by start) and the drop counts for one sport; `days` is the NHL window (9 or 9b)."""
     d = root / "runs" / sport
     st = json.loads((d / "state.json").read_text())
     poly = json.loads((d / "poly.json").read_text()) if (d / "poly.json").exists() else {}
@@ -103,7 +108,7 @@ def games(root: Path, sport: str, now: dt.datetime | None = None) -> tuple[list[
         day = start.astimezone(CT).date().isoformat()
         if sport == "ncaaf" and gid not in st.get("scope", []):
             continue
-        if sport == "nhl" and not NHL_DAYS[0] <= day <= NHL_DAYS[1]:
+        if sport == "nhl" and not days[0] <= day <= days[1]:
             continue
         if start > now - dt.timedelta(hours=5):                                        # not finished yet
             continue
@@ -124,7 +129,7 @@ def games(root: Path, sport: str, now: dt.datetime | None = None) -> tuple[list[
         hist = pm["history_away"]
         j = jev.get(gid)
         rows.append({"id": gid, "sport": sport, "start": start.isoformat(), "day": day, "away": last["away_team"],
-                     "home": last["home_team"], "y": pm["away_won"],
+                     "home": last["home_team"], "y": pm["away_won"], "bucket_s": pm.get("bucket_s", 60),
                      "pin5": t5[-1][1], "poly5": poly_at(hist, t5[-1][0]),
                      "pin60": t60[0][1] if t60 else None, "poly60": poly_at(hist, t60[0][0]) if t60 else None,
                      "early": early[-1][1] if early else None,
@@ -297,14 +302,75 @@ def load(root: Path, now: dt.datetime | None = None) -> dict[str, tuple[list, Co
     return {s: games(root, s, now) for s in SPORTS if (root / "runs" / s / "state.json").exists()}
 
 
+def load_9b(root: Path, now: dt.datetime | None = None) -> tuple[list, Counter] | None:
+    return games(root, "nhl", now, NHL_9B_DAYS) if (root / "runs" / "nhl" / "state.json").exists() else None
+
+
+def verdict(m: dict[str, Any]) -> Any:
+    """One measure's pre-registered verdict, the thing 9b must reproduce (ADC-019)."""
+    if m.get("descriptive"):
+        return "descriptive"
+    return m["reading"] if "reading" in m else m.get("holds")
+
+
+def estimates(name: str, m: dict[str, Any]) -> dict[str, tuple[float, tuple[float, float]]]:
+    """The estimates behind one measure's verdict, each with its 95% bootstrap CI: {label: (estimate, (lo, hi))}."""
+    kind = name.split()[0]
+    if m.get("n", 0) == 0 or "skipped" in m:
+        return {}
+    pairs = {"C1": [("rho", "rho_ci"), ("mad", "mad_ci")], "C2": [("diff", "ci")], "C3": [("diff", "ci")],
+             "J1": [("jev_poly_given_pin", "poly_ci"), ("jev_pin_given_poly", "pin_ci")],
+             "J2": [("early_minus_pin5", "early_minus_pin5_ci"), ("early_minus_poly5", "early_minus_poly5_ci")]}.get(kind)
+    if kind == "J3":
+        return {f"jev_minus_{s}": (m["auc_jev"] - m[f"auc_{s}"], tuple(m[f"jev_minus_{s}_ci"])) for s in ("pin5", "poly5")}
+    return {e: (m[e], tuple(m[c])) for e, c in pairs or [] if e in m and c in m}
+
+
+def consistency(e9: tuple[float, tuple[float, float]], e9b: tuple[float, tuple[float, float]]) -> dict[str, Any]:
+    """Estimate consistency (9b amendment, 2026-12-23): the 9b - 9 difference with a normal-approximation 95% CI, each
+    sample's standard error taken as its bootstrap CI width / 3.92. Consistent if that CI includes 0."""
+    (a, (alo, ahi)), (b, (blo, bhi)) = e9, e9b
+    d, se = b - a, math.hypot((ahi - alo) / 3.92, (bhi - blo) / 3.92)
+    lo, hi = d - 1.96 * se, d + 1.96 * se
+    return {"9": a, "9b": b, "diff": d, "ci": (lo, hi), "consistent": lo <= 0 <= hi}
+
+
+def replication(r9: dict[str, Any], r9b: dict[str, Any]) -> dict[str, Any]:
+    """Per measure, two columns and no overall pass/fail (9b amendment, 2026-12-23): does 9b give the same verdict
+    under the same rule, and are its estimates consistent with experiment 9's? A measure descriptive in either sample
+    (C3 with fewer than MIN_C3 gaps) is shown but not judged."""
+    out = {}
+    for k in r9:
+        if isinstance(r9[k], dict) and k in r9b and isinstance(r9b[k], dict) and k[:1] in "CJ":
+            a, b = verdict(r9[k]), verdict(r9b[k])
+            judged = "descriptive" not in (a, b)
+            e9, e9b = estimates(k, r9[k]), estimates(k, r9b[k])
+            est = {e: consistency(e9[e], e9b[e]) for e in e9 if e in e9b}
+            out[k] = {"9": a, "9b": b, "verdict_match": a == b if judged else "descriptive", "estimates": est,
+                      "consistent": all(x["consistent"] for x in est.values()) if judged and est else "descriptive"}
+    return out
+
+
+def check_reference(res_nhl: dict[str, Any], ref_file: Path) -> list[str]:
+    """Experiment 9 as recomputed now against its saved report (docs/, 2026-12-23): the measure keys that differ.
+    A mismatch is reported in the output, never written over the reference."""
+    ref = json.loads(ref_file.read_text())["nhl"]
+    now = json.loads(json.dumps(res_nhl, default=str))
+    return sorted(k for k in set(ref) | set(now) if ref.get(k) != now.get(k))
+
+
 def counts(root: Path = ROOT) -> None:
-    for s, (rows, drops) in load(root).items():
+    data = load(root)
+    if (x := load_9b(root)) is not None:
+        data["nhl9b"] = x
+    for s, (rows, drops) in data.items():
         jev = sum(bool(r["jev"]) for r in rows)
         print(f"{s.upper():6} usable {len(rows):4} | Jev {jev} | early {sum(r['early'] is not None for r in rows)} | "
               f"T-60 pair {sum(r['pin60'] is not None and r['poly60'] is not None for r in rows)} | dropped {dict(drops)}")
 
 
-def report(root: Path = ROOT, b: int = B, now: dt.datetime | None = None, out: Path | None = None) -> dict[str, Any]:
+def report(root: Path = ROOT, b: int = B, now: dt.datetime | None = None, out: Path | None = None,
+           ref: Path | None = None) -> dict[str, Any]:
     rng = random.Random(SEED)
     data = load(root, now)
     res: dict[str, Any] = {"drops": {s: dict(d) for s, (_, d) in data.items()}}
@@ -327,6 +393,22 @@ def report(root: Path = ROOT, b: int = B, now: dt.datetime | None = None, out: P
         res["pooled"] = {"n": len(pooled), "C2": c2(pooled, rng, b), **{f"J1 {c}": j1(pooled, c, rng, b) for c in CONFIGS}}
     if "ncaaf" in sets and "nhl" in sets:
         res["J4"] = {c: j4(sets["ncaaf"], sets["nhl"], c, rng, b) for c in CONFIGS}
+    if (x := load_9b(root, now)) is not None:                                       # experiment 9b, after its close only
+        res["drops"]["nhl9b"] = dict(x[1])
+        if (now or dt.datetime.now(dt.timezone.utc)).astimezone(CT).date().isoformat() <= NHL_9B_DAYS[1]:
+            res["nhl9b"] = {"n": len(x[0]), "skipped": f"9b closes {NHL_9B_DAYS[1]}; scored once after"}
+        elif len(x[0]) < 5:
+            res["nhl9b"] = {"n": len(x[0]), "skipped": "too few games"}
+        else:
+            r = {"n": len(x[0]), "verdicts": True, "C1": c1(x[0], rng, b), "C2": c2(x[0], rng, b), "C3": c3(x[0], rng, b)}
+            for cfg in CONFIGS:
+                r[f"J1 {cfg}"], r[f"J2 {cfg}"], r[f"J3 {cfg}"] = j1(x[0], cfg, rng, b), j2(x[0], cfg, rng, b), j3(x[0], cfg, rng, b)
+            r["bucket_5m"] = sum(1 for g in x[0] if g.get("bucket_s") == 300)     # games priced from 5-minute data
+            res["nhl9b"] = r
+            if "skipped" not in res.get("nhl", {"skipped": 1}):
+                res["replication"] = replication(res["nhl"], r)
+                if ref and ref.exists():
+                    res["exp9_vs_reference"] = check_reference(res["nhl"], ref) or "identical"
     if out:
         out.mkdir(parents=True, exist_ok=True)
         (out / "report.json").write_text(json.dumps(res, indent=1, default=str))
@@ -338,7 +420,7 @@ def show(res: dict[str, Any]) -> None:
     f = lambda x: f"{x:+.3f}" if isinstance(x, float) else str(x)
     c = lambda p: f"[{p[0]:+.3f}, {p[1]:+.3f}]"
     print("drops:", res["drops"])
-    for name in (*SPORTS, "ncaaf-pilot"):
+    for name in (*SPORTS, "ncaaf-pilot", "nhl9b"):
         r = res.get(name)
         if not r or "skipped" in r:
             print(f"\n{name.upper()}: {r}") if r else None
@@ -366,6 +448,13 @@ def show(res: dict[str, Any]) -> None:
             print(f"  {cfg:10} J1 poly|pin {f(a['jev_poly_given_pin'])} {c(a['poly_ci'])}, pin|poly {f(a['jev_pin_given_poly'])} {c(a['pin_ci'])} holds: {a['holds']}")
     for cfg, x in res.get("J4", {}).items():
         print(f"J4 {cfg}: rho(Jev, Pinnacle T-5) NCAAF {f(x['rho_ncaaf'])} vs NHL {f(x['rho_nhl'])}, diff {f(x['diff'])} {c(x['ci'])}  holds: {x['holds']}")
+    if "replication" in res:
+        print("\nREPLICATION (experiment 9 vs 9b, ADC-019)")
+        for k, x in res["replication"].items():
+            print(f"  {k:16} 9: {x['9']!s:24} 9b: {x['9b']!s:24} verdict match: {x['verdict_match']!s:11} consistent: {x['consistent']}")
+            for e, y in x["estimates"].items():
+                print(f"      {e:20} 9 {f(y['9'])}  9b {f(y['9b'])}  diff {f(y['diff'])} {c(y['ci'])}  consistent: {y['consistent']}")
+        print(f"  experiment 9 vs its saved report: {res.get('exp9_vs_reference', 'not checked')}")
 
 
 if __name__ == "__main__":
@@ -376,4 +465,4 @@ if __name__ == "__main__":
     if a.cmd == "counts":
         counts(a.root)
     else:
-        report(a.root, out=a.root / "runs" / "live-analysis")
+        report(a.root, out=a.root / "runs" / "live-analysis", ref=a.root / REFERENCE)

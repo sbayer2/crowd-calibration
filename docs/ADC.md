@@ -227,7 +227,7 @@ This is applied in `analyze_live.games` and tested on synthetic data. The plan a
 **Consequences.** The NCAA football drops read 14 "no Pinnacle T-5" plus 1 postponed. Later reschedules are classed the
 same way without a manual list. Spreads (experiment 13) are unaffected: they read their own t72 files.
 
-## ADC-019 — NHL replication sample to the end of the regular season (Experiment 9b) — OPEN
+## ADC-019 — NHL replication sample to the end of the regular season (Experiment 9b) — DONE (9b amendment, 2026-12-23)
 
 **Context.** On 2026-11-18 the user asked to extend NHL collection through the full season. The NHL schedule API gives
 the 2026-27 regular season end as Saturday 2027-04-10 (1,344 games in all). About 1,040 games remain after 11-17;
@@ -240,7 +240,7 @@ experiment 9 close to 04-10, or keep the 12-05 close and add a separate sample.
 (C1-C3, J1-J3) with the same methods on new games, and its analysis runs once, after 04-10. Keeping the samples
 separate also keeps any drift in the unpinnable Jev gateway alias (`typesafe-ai/jev`) out of experiment 9.
 
-**To do before 12-06 (not yet done):**
+**To do before 12-06** (all done by 12-23, the amendment 17 days late; see `docs/PREDICTIONS-NHL.md`, 2026-12-23):
 - Write the 9b amendment in `docs/PREDICTIONS-NHL.md` before any NHL measure is computed. It must say what counts as
   replicated (for example, the same sign and the same decision threshold as experiment 9).
 - `analyze_live.py`: add a 9b window (`2026-12-06` to `2027-04-10`) as its own sample, plus a synthetic test.
@@ -248,6 +248,13 @@ separate also keeps any drift in the unpinnable Jev gateway alias (`typesafe-ai/
   from the session-only hourly check or on "update", and an unmatched game is retried for only 3 days. A 5-month run
   cannot depend on a Claude session. It must not run near a T-5 window.
 - README, `tests/FINDINGS.md` and the project memory.
+
+**Closed 2026-12-23.**
+- The user chose the criterion: per measure, verdict match plus estimate consistency, with no overall pass/fail.
+- Experiment 9's report of 12-23 is saved as the reference (`docs/reports/live-2026-12-23.json`), and the April run
+  checks it.
+- `collect-poly` runs daily inside the tick (3617a9a).
+- Polymarket's retired price-history API was replaced on 12-23, with 9b's expired days backfilled at 5 minutes.
 
 **Consequences.** The NHL LaunchAgent keeps collecting past 12-05 with no change (it has no stop date). The Mac must
 stay awake and online on game evenings through 04-10. The Jev gateway cost for about 1,000 more games x 2 configs has

@@ -198,3 +198,49 @@ match, a Polymarket price within 10 minutes before the T−5 snapshot time, or a
 - **Effect.** 50 games got 5-minute records (12-06 to 12-15), with 524 of 524 matched. Most of them have no Pinnacle T−5
   (the Mac was off on those evenings), so 9b went from 39 to 40 usable. Only `counts` has been run.
 - How 9b's analysis treats the 5-minute records (pooled, or also reported without them) is set in the 9b amendment.
+
+## Amendment 2026-12-23, 19:30 CST (Experiment 9b: the replication sample, and what counts as replicated)
+Written after experiment 9's report was run (12-23), and before any 9b measure was computed. On 9b only `counts` has
+been run: 40 usable games through 12-22. ADC-019 asked for this amendment before 12-06, so it is 17 days late. The
+collector ran unchanged over that period, apart from the three operational amendments above.
+- **Sample.** Every NHL game from 2026-12-06 to 2027-04-10 (US Central date), with the same collector, snapshot
+  windows, drop rules, measures (C1-C3; J1-J3 for both Jev configs), predictions and code as experiment 9
+  (`NHL_9B_DAYS` in `analyze_live.py`). Scored once, after 04-10. Never pooled with experiment 9 or another sport, and
+  not part of J4.
+- **What counts as replicated (the user's decision, 12-23).** Each measure gets two columns. There is no overall
+  pass/fail and no count threshold.
+  1. **Verdict match:** under the same pre-registered rule, 9b gives the same verdict as experiment 9.
+  2. **Estimate consistency:** this is checked for every estimate behind the verdict:
+     - C1: ρ and MAD.
+     - C2 and C3: the difference.
+     - J1: both partial correlations.
+     - J2: early minus each closing correlation.
+     - J3: Jev's AUC minus each source's.
+
+     The 9b minus 9 difference gets a normal-approximation 95% CI, with each sample's standard error taken as its
+     bootstrap CI width / 3.92. The estimate is consistent if that CI includes 0. A measure is consistent if all its
+     estimates are.
+
+  A measure that is descriptive in either sample is shown but not judged. C3 is descriptive in experiment 9: no game
+  had a T−60 gap of 0.03 or more, and the largest was 0.027.
+  - **Why two columns:** a verdict can flip at a CI edge by chance. In a synthetic world with the same mechanism in
+    both samples, C2 read "Polymarket worse out of fold" in 9 and "no difference" in 9b, while its estimates were
+    consistent. The second column separates that case from a real difference.
+- **Experiment 9 must not move.** The April run recomputes experiment 9. It must equal the saved report,
+  `docs/reports/live-2026-12-23.json` (committed). A mismatch is reported in the output (`exp9_vs_reference`) and is
+  never written over the reference. On 12-23 the updated code reproduced the reference exactly, for every sport, the
+  pooled test and J4. Experiment 9's numbers come before 9b's in the shared random stream, so scoring 9b cannot change
+  them. A synthetic test checks this.
+- **5-minute records.** The 9b games priced from 5-minute buckets (18:30 amendment) are included, as decided. Their
+  number is reported (`bucket_5m`).
+- **Losses are infrastructure, recorded and not adjusted.**
+  - Experiment 9's 52 missing T−5s through 11-19 were all on the collector side: the Mac asleep or off 26, DNS
+    failures on a phone hotspot 21, the daily cap 1, outside the window 4. None was Pinnacle pulling a line, and the
+    losses cluster by evening, not by game.
+  - The same causes account for 9b's losses so far. The Mac was off on most evenings from 12-01 to 12-17, and on
+    12-05 to 12-08 and 12-10 to 12-13.
+- **Jev drift.** The gateway alias `typesafe-ai/jev` cannot be pinned. Any drift over the season is part of 9b, and it
+  is recorded, not adjusted.
+- **Expected size.** About 7 games a day for 108 days, about 750 games. Usable games depend on the Mac being on during
+  game evenings: about 650 at the 12-18 to 12-21 rate, or about 150 at the 12-01 to 12-17 rate.
+- **Budget.** NHL uses about 230 credits a month against 500; the guard is unchanged.
