@@ -17,8 +17,9 @@ that failed.
   follows whom never had a case.
 - **NBA:** Kalshi and Polymarket are interchangeable.
 - **Spreads and totals:** three days out, the exchanges' lines sit within a third of a point of the book's.
-- **Jev:** blind Jev trails every market and sides with none. Its agreement follows how much of a sport's strength
-  is reputation: ρ about 0.6 in college football, 0.3-0.4 in the NHL and NBA.
+- **Jev:** blind Jev trails every market and sides with none. Its agreement with the market is higher in college
+  football (ρ about 0.6) than in the NHL and NBA (0.3-0.4), as predicted from reputation-driven strength gaps; the
+  mechanism itself was not measured.
 
 Polymarket pays market makers to quote near its price, and practitioners say sports quotes are copied from sharp
 sportsbooks such as Pinnacle. If so, the "wisdom of the crowd" Jev was being compared with may be largely a
@@ -84,8 +85,9 @@ enough.
 
 **What carries across:** with only a matchup in the state, Jev expresses a **reputational prior**. The question type
 and wording decide how that prior is expressed, not what it knows. The crowd's edge is current information: 2026
-form, injuries, lineups. That prior agrees with the market most where a sport's strength gaps follow long-standing
-reputation (college football) and least where they follow rosters and form (NBA, NHL). In sports, "the crowd" Jev is
+form, injuries, lineups. That prior agrees with the market more in college football than in the NBA and NHL, as
+predicted if strength gaps that follow long-standing reputation are what Jev can see (direction confirmed, mechanism
+not measured). In sports, "the crowd" Jev is
 compared with is, to within a point, the bookmaker.
 
 ## Run it locally
