@@ -150,3 +150,26 @@ match, a Polymarket price within 10 minutes before the T−5 snapshot time, or a
   price at T−5. Projection at about 7 games a day and 85% usable: about 360 usable by 12-05.
 - **Budget:** about 7 credits a day for NHL. 325 credits are left and the key resets to 500 on 12-01, so the extension
   costs about 130 credits and fits. The guard (floor 25, cap 24 a day) is unchanged.
+
+## Amendment 2026-12-23, 17:30 CST (Polymarket price-history source; operational, written before any 9b measure was computed)
+- **Event.** Polymarket retired `clob.polymarket.com/prices-history` around 2026-12-10 (HTTP 410: "CLOB price history
+  has been retired"). Every daily collect from then until 12-23 failed, so no game after about 12-08 had its
+  Polymarket history or result stored. The last successful collect left 420 games matched.
+- **Change (approved by the user, 12-23).** `collect-poly` now reads the replacement,
+  `data-api.polymarket.com/v2/prices-history` (`tokenId`, `start`, `end`, `bucketSeconds=60`). The stored record is
+  unchanged: the same 1-minute `[{t, p}]` series over the same range (30 hours before the start, to the start), the
+  same result field, and the same matching rule.
+  - **Timing check.** Each point is the price at the start of its minute. In 35 5-minute buckets of stored CLOB
+    histories where the price moved inside the bucket, the new price equalled the old price at the bucket's start
+    27 times and at its end 6 times. So a point at t carries no later information, as before.
+  - **Raw points dropped.** Only true 1-minute buckets (`resolution_seconds` 60) are kept. The API appends raw points
+    at the range's end, and on a resolved market one can carry the settlement price (seen: 1.0 at 18:59:11 before a
+    19:00 start). None of the 420 stored CLOB histories ends in a 0 or 1 price.
+- **Retention limit.** The replacement keeps 1-minute buckets for about 7 days; on 12-23 games from 12-16 on had them,
+  games from 12-14 did not. A game with no 1-minute history is not written and stays open for retry. Whether to use
+  the 5-minute buckets for the 12-06 to 12-15 games is not decided; it is the user's decision.
+- **Effect.** The run on 12-23 matched 49 more games (469 matched), and 62 had no 1-minute history. Experiment 9 is
+  unchanged at 341 usable. 9b went from 0 to 34 usable. Only `counts` has been run.
+- **Found, not fixed.** 5 games from 12-20 to 12-23 found no Polymarket candidate. Polymarket now names two teams
+  "St. Louis Blues" and "Montreal Canadiens", while The Odds API uses "St Louis Blues" and "Montréal Canadiens", so the
+  substring rule fails. Any matching change waits for the user.

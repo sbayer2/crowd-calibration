@@ -393,6 +393,26 @@ def team_in(name: str, team: str) -> bool:
     return name in team or re.sub(r" \([A-Z]{2}\)$", "", name) in team
 
 
+POLY_HIST = "https://data-api.polymarket.com/v2/prices-history?tokenId={token}&start={a}&end={b}&bucketSeconds=60"
+
+
+def poly_history(token: str, a: dt.datetime, b: dt.datetime) -> list[dict[str, float]]:
+    """1-minute price history of one outcome token, stored as [{"t", "p"}] as before.
+
+    Polymarket retired clob.polymarket.com/prices-history (HTTP 410) around 2026-12-10; this is its replacement. Each
+    point is the price at the start of its minute (checked against stored CLOB histories, 2026-12-23), so a point at
+    t carries no information from after t. 1-minute buckets are kept for about 7 days only; older ranges come back
+    empty at this resolution.
+    """
+    import braves
+    r = braves.get(POLY_HIST.format(token=token, a=int(a.timestamp()), b=int(b.timestamp()))) or {}
+    if r.get("pagination", {}).get("has_more"):
+        raise ValueError(f"price history for {token[:12]} is paged; not handled")
+    # Only true 1-minute buckets: the API appends raw points (resolution_seconds 0) at the range's end, and on a resolved
+    # market one of them can carry the settlement price (1.0 at 18:59:11 before a 19:00 start, seen 2026-12-23).
+    return [{"t": x["timestamp"], "p": x["price"]} for x in r.get("data", []) if x.get("resolution_seconds") == 60]
+
+
 def collect_poly() -> None:
     """After games: match each game to its Polymarket moneyline, store the 1-minute price history and the result."""
     import braves
@@ -439,6 +459,7 @@ def collect_poly() -> None:
                 if len(evs) < 100:
                     break
     markets = list(found.values())
+    skipped = 0
     for g in todo:
         cands = [m for m in markets if abs(braves.ts(m["gameStartTime"]) - iso(g["commence_time"])) < dt.timedelta(hours=3)
                  and (names := json.loads(m["outcomes"])) and len(names) == 2
@@ -450,14 +471,17 @@ def collect_poly() -> None:
         prices = [float(p) for p in json.loads(m["outcomePrices"])]
         start = iso(g["commence_time"])
         token_away = json.loads(m["clobTokenIds"])[0]
-        hist = (braves.get(f"https://clob.polymarket.com/prices-history?market={token_away}&startTs={int((start - dt.timedelta(hours=30)).timestamp())}"
-                           f"&endTs={int(start.timestamp())}&fidelity=1") or {}).get("history", [])
+        hist = poly_history(token_away, start - dt.timedelta(hours=30), start)
+        if not hist:                                                                   # 1-minute data gone or not yet there:
+            skipped += 1                                                               # leave the game for a later retry
+            continue
         poly[g["id"]] = {"market_id": str(m["id"]), "title": m["question"], "closed": m.get("closed"),
                          "away_won": int(prices[0] == 1.0) if sorted(prices) == [0.0, 1.0] else None,
                          "volume": float(m.get("volume") or 0), "history_away": hist}
     save("poly.json", poly)
     ok = sum(1 for v in poly.values() if "market_id" in v)
-    print(f"Polymarket: {len(todo)} new games; matched {ok} of {len(poly)} total")
+    print(f"Polymarket: {len(todo)} new games; matched {ok} of {len(poly)} total"
+          + (f"; {skipped} without 1-minute history, left for retry" if skipped else ""))
 
 
 def collect_scores() -> None:
