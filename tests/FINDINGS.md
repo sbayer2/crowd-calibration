@@ -713,3 +713,155 @@ first day.
 coin flip. At n = 18 this is a pilot. The pre-registered NHL+MLB pooled test of C2 and J1 (sport fixed effect) runs
 after NHL closes on 11-05 (extended to 12-05 on 11-17, ADC-015), with code fixed since 10-20, so seeing these numbers
 does not change it.
+
+**Note 2026-12-23.** Re-running `analyze_live.py report` with NHL and NCAA football included reproduces every M-001
+point estimate. Some bootstrap CIs shift slightly: C2 [+0.039, +1.147] instead of [+0.037, +1.188], because the sports
+share one random stream and NHL now draws from it first. The numbers above remain the official MLB report.
+
+## L-001 — Experiments 9 and 12 and the pooled test: Polymarket's sports price is the bookmaker's price; Jev trails both and sides with neither
+
+**Scored 2026-12-23** (`analyze_live.py report`, once), after all three collections closed (NHL and NCAA football on
+12-05; MLB earlier, M-001). Run with the committed `analyze_live.py` (last changed in 24550ba, 11-17), as fixed by the
+pre-registrations and their dated amendments (`docs/PREDICTIONS-NHL.md`, `-NCAAF.md`, `-MLB.md`). Saved output:
+`docs/reports/live-2026-12-23.json`, which is also experiment 9b's reference. Settings: 2000 bootstrap resamples of
+games (games starting together resampled together, ADC-014), seed 7, 5 chronological folds.
+
+**Sample.**
+
+| Arm | Usable | Dropped |
+|---|---|---|
+| NHL, 10-06 to 12-05 | 341 | 88 no Pinnacle T−5, 2 no Polymarket record, 1 no Polymarket price at T−5 |
+| NCAA football, Top 25 Saturdays 10-10 to 12-05 | 125 | 19 no Pinnacle T−5, 1 postponed, 1 no Polymarket record |
+| MLB postseason (M-001) | 18 | 5 no Pinnacle T−5, 1 postponed |
+
+- The NHL plan expected about 400 games; the 12-05 extension (ADC-015) projected about 360.
+- Nearly every lost T−5 was on the collector side, not a missing line. The 52 through 11-19 break down as: Mac asleep
+  or off 26, phone-hotspot DNS failures 21, daily cap 1, outside the window 4. Later losses were the Mac shut down or
+  off on the evenings of 11-24 and 11-25 and most evenings from 12-01 to 12-05.
+- The losses fall by evening, not by game. That makes them unlikely to bias the measures, although that was not
+  tested.
+- Polymarket retired its CLOB price-history API around 12-10. All experiment 9 and 12 histories had been collected
+  through it before then, at 1-minute resolution.
+
+**Result.** NHL and NCAA football: n = 341 and 125. Verdicts: NHL on all predictions; NCAA football on C1, J3 and J4,
+with at least 100 usable games (amendment 10-18).
+
+| Measure | NHL | NCAA football |
+|---|---|---|
+| C1: ρ(Polymarket, Pinnacle) at T−5; mean absolute difference | 0.997 [0.996, 0.998]; 0.006 [0.006, 0.007] | 0.999 [0.997, 0.999]; 0.010 [0.008, 0.011] |
+| C2: out-of-fold log loss, with − without Polymarket | +0.002 [−0.005, +0.009] | +0.020 [+0.003, +0.042] (not a verdict here; C2 is pooled) |
+| C3: games with a T−60 gap ≥ 0.03 | 0 (largest gap 0.027) | 0 (largest 0.021) |
+| J1 noul_both: partial ρ, Jev~Poly given Pin / Jev~Pin given Poly | −0.053 [−0.169, +0.074] / +0.084 [−0.039, +0.199] | −0.040 [−0.175, +0.136] / +0.075 [−0.093, +0.218] |
+| J1 bins_plain | −0.049 [−0.159, +0.078] / +0.074 [−0.048, +0.182] | +0.017 [−0.133, +0.183] / +0.016 [−0.142, +0.162] |
+| J2 noul_both: ρ with early / Pin T−5 / Poly T−5 | 0.412 / 0.393 / 0.389; early − Pin5 +0.019 [−0.002, +0.040] | 0.595 / 0.600 / 0.598; early − Pin5 −0.005 [−0.018, +0.009] |
+| J2 bins_plain | 0.337 / 0.322 / 0.317 | 0.577 / 0.579 / 0.579 |
+| J3 AUC: Jev noul_both / bins_plain; Pinnacle; Polymarket | 0.575 / 0.570; 0.667; 0.663 | 0.686 / 0.663; 0.779; 0.779 |
+| J3 Jev − Pinnacle AUC | noul_both [−0.164, −0.024]; bins_plain [−0.167, −0.029] | noul_both [−0.185, −0.006]; bins_plain [−0.210, −0.025] |
+
+| Pooled (NHL + MLB + NCAA football, n = 484, sport fixed effects) | Result |
+|---|---|
+| C2 | +0.004 [−0.001, +0.010]: no difference |
+| J1 noul_both | −0.049 [−0.137, +0.062] / +0.081 [−0.031, +0.170] |
+| J1 bins_plain | −0.036 [−0.123, +0.068] / +0.063 [−0.046, +0.150] |
+| **J4:** ρ(Jev, Pinnacle T−5), NCAA football − NHL | noul_both +0.207 [+0.041, +0.355]; bins_plain +0.257 [+0.094, +0.407] |
+
+**Against the predictions.**
+
+| Prediction | Verdict |
+|---|---|
+| C1 (agreement, calibration check) | Holds in both sports |
+| C2 (Polymarket adds nothing to Pinnacle) | Holds: NHL CI includes 0; pooled CI includes 0 |
+| C3 (Polymarket moves toward Pinnacle) | Not testable: no game reached a 0.03 gap at T−60 |
+| J1 (Jev sides with neither, partials within ±0.10) | Holds for both configs, NHL and pooled |
+| J2 (Jev closer to the early line) | Null: every CI includes 0, which the plan reads as a null, not support |
+| J3 (Jev trails both) | Holds for both configs in both sports; every CI excludes 0 |
+| J4 (Jev tracks the book more in NCAA football) | Holds for both configs |
+
+**Reading.**
+- **Crowd or book.** In NHL and college football, Polymarket's closing price is Pinnacle's no-vig price to within
+  about 1 percentage point. It adds nothing to Pinnacle out of fold.
+  - An hour before the start the two never differed by 3 points, so the pre-registered test of who follows whom (C3)
+    never had a case.
+  - Agreement alone cannot separate copying from two sharp forecasters converging. But the C2 null plus the absence of
+    any T−60 disagreement is what copying predicts, and no result here contradicts it.
+- **The NCAA football C2 above zero** has the same mechanism M-001 described, post hoc and not measured: a second
+  regressor that correlates 0.999 with the first adds variance without information. It is not evidence that
+  Polymarket is worse.
+- **Jev.** Blind Jev is a weaker forecaster than both markets, and it leans toward neither. What it carries is a
+  strength prior.
+  - That prior fits college football, with wide, reputation-driven gaps (ρ ≈ 0.6 with the book), better than the NHL
+    (ρ ≈ 0.3-0.4). This is J4, pre-registered with this mechanism.
+  - The mechanism is supported by the direction, not measured directly. Programme reputation was not scored
+    separately.
+- **J2's null** means the early line and the close are too similar here (ρ 0.99+) for Jev's distance to them to
+  separate.
+- **Strength of the claim.** These are single samples, one season of each sport, with bootstrap CIs; not multi-seed.
+  Experiment 9b (NHL, 12-06 to 04-10, scored once after 04-10, criterion pre-registered on 12-23) is the replication.
+
+## L-002 — Experiment 13: NCAA football spreads and totals three days out; the exchanges price the line like the book, Jev's margins are compressed and give no edge
+
+**Scored 2026-12-23** (`analyze_spreads.py report`, once, committed code), after collection closed on 12-05.
+Pre-registration: `docs/PREDICTIONS-SPREADS.md`. Saved output: `docs/reports/spreads-2026-12-23.json`. Settings: 2000
+resamples, seed 7.
+
+**Sample.**
+- 113 games from 5 Saturdays (10-24 to 11-21); 110 ESPN finals and 3 never final.
+- Usable ladders: Kalshi 111 (spread and total), Polymarket 110.
+- 37 games were snapshotted later than the planned Wednesday (the 10-31 and 11-14 slates); they are flagged in the
+  output, not dropped.
+
+| Measure | Result [95% CI] | Prediction | Verdict |
+|---|---|---|---|
+| S1: spread line vs Pinnacle, mean absolute difference; r | Kalshi 0.31 [0.26, 0.37], r 0.9994; Polymarket 0.28 [0.23, 0.33] | Kalshi ≤ 1.0 and r ≥ 0.97; Polymarket ≤ 2.0 | Holds |
+| S2: total vs Pinnacle, mean absolute difference | Kalshi 0.36 [0.31, 0.41]; Polymarket 0.28 [0.23, 0.34] | Kalshi ≤ 1.5; Polymarket ≤ 2.5 | Holds |
+| S3: spread MAE against the final margin, Pinnacle − market (n = 107) | 11.50 vs 11.53; −0.03 [−0.11, +0.05] | Within 0.5, CI includes 0 | Holds |
+| S3 totals (descriptive) | 11.60 vs 11.59; +0.01 [−0.08, +0.10] | — | — |
+| S4: Jev margin MAE − Pinnacle's | 15.99 vs 11.50; +4.49 [+2.82, +6.27] | Worse by ≥ 1.5, CI excluding 0 | Holds |
+| J5: r(Jev margin, Pinnacle spread), n = 110 | 0.538 [0.397, 0.662] | ≥ 0.60 | **Fails** |
+| J6: r(Jev total, Pinnacle total); J5 − J6 | 0.189 [−0.031, +0.364]; [+0.116, +0.605] | ≤ 0.40 and below J5 | Holds |
+| J7: SD of Jev's lines vs Pinnacle's | margin 6.4 vs 12.5; total 1.5 vs 7.6 | Jev compressed | Holds |
+| J8: cover rate of Jev's side of the line | spread 0.41 [0.32, 0.51]; total 0.45 [0.36, 0.54]; at gaps ≥ 7: 0.44, 0.50 | CI includes 50% | Holds |
+
+The second Jev reading (`jev_margin_ev`, the expected value over Jev's bins) gives the same verdicts: J5 0.539, S4
++4.44.
+
+**Reading.**
+- Three days out, Kalshi's and Polymarket's lines sit within about a third of a point of Pinnacle's. They are no more
+  and no less accurate against the final score than the book. This is the moneyline result (L-001) repeated on a
+  different market type.
+- Jev reproduces the direction of college football strength gaps but at half their size (SD 6.4 against 12.5). Its
+  correlation with the spread (0.54) falls short of the pre-registered 0.60. The CI includes 0.60, but the prediction
+  fails as written.
+- Jev's totals barely track the book (r 0.19), as predicted: reputation says little about this season's scoring.
+- Where Jev disagrees with the line, its side covers 41-45% of the time. That is no edge, and if anything below a coin
+  flip.
+
+## L-003 — Experiment 14: NBA from free sources; Polymarket and Kalshi are interchangeable, Jev trails and tracks the crowd less than in college football
+
+**Scored 2026-12-23** (`analyze_nba.py report`, once, committed code), after collection closed on 12-05.
+Pre-registration: `docs/PREDICTIONS-NBA.md`. Saved output: `docs/reports/nba-2026-12-23.json`. 315 usable games
+(10-22 to 12-05), none dropped. No sportsbook in this arm. Settings: 2000 resamples, seed 7.
+
+| Measure | Result [95% CI] | Prediction | Verdict |
+|---|---|---|---|
+| E1: Polymarket vs Kalshi at T−5 (n = 313) | ρ 0.999 [0.999, 1.000]; mean absolute difference 0.004 [0.003, 0.004] | ρ ≥ 0.95, MAD ≤ 0.02 | Holds |
+| E2: out-of-fold log loss, Kalshi added to Polymarket; reverse | +0.005 [+0.001, +0.010]; +0.006 [+0.002, +0.010] | CI includes 0 | **Fails**, toward worse: see below |
+| E3: who moves (descriptive) | n = 0 games with a T−60 gap ≥ 0.03 | — | — |
+| N1: Jev AUC vs Polymarket T−5 | noul_both 0.569, bins_plain 0.578; Polymarket 0.748. Differences [−0.249, −0.110], [−0.239, −0.101] | Below, CI excluding 0 | Holds |
+| N2: ρ(Jev, early) − ρ(Jev, T−5) | +0.014 [−0.008, +0.037]; +0.010 [−0.011, +0.033] | ≥ 0; a CI including 0 is a null | Null |
+| N3: ρ(Jev, Polymarket T−5) | 0.303 [0.196, 0.400]; 0.318 [0.213, 0.417] | Above 0, at most 0.45 | Holds |
+| X6: ρ(Jev, Poly T−5), NCAA football − NBA | noul_both +0.295 [+0.126, +0.449]; bins_plain +0.261 [+0.096, +0.412] | Positive, CI excluding 0 | Holds |
+| Home edge (descriptive) | Jev's mean away probability 0.517; Polymarket's 0.460; away wins 48.9% | — | — |
+
+**Reading.**
+- **The two exchanges.** Polymarket and Kalshi price NBA games identically to within half a point.
+  - E2 fails as written: its CI excludes 0. But it fails on the side of worse fit in both directions. The plan's
+    stated failure was one exchange improving on the other, and that did not happen.
+  - Mechanism, post hoc and not measured: the same one as L-001's NCAA football C2 and M-001's C2, a near-duplicate
+    regressor costing variance.
+- **Jev.** Blind Jev ranks NBA winners well below the crowd (AUC 0.57 against 0.75), and agrees with it weakly
+  (ρ 0.30).
+  - X6 shows that agreement is much lower in the NBA than in college football. NBA strength follows rosters and form,
+    while college football strength follows programme reputation.
+  - Jev favours away teams slightly (0.517), where the market and the results favour the home side. This is the same
+    away/home blindness S-001 found.

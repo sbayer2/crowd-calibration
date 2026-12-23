@@ -8,7 +8,17 @@ answers with the market and with what actually happened. Every experiment is pre
 before any data), run on fresh, independent Jev calls, and recorded in `tests/FINDINGS.md`, including the predictions
 that failed.
 
-## Now running: is Polymarket's sports price the crowd or the bookmaker? (experiments 9, 10, 12, 13 and 14)
+## Is Polymarket's sports price the crowd or the bookmaker? (experiments 9, 10, 12, 13 and 14: closed; 9b running)
+
+**Answer (scored 2026-12-23, L-001 to L-003): the bookmaker's.**
+- **NHL and college football:** Polymarket's closing price is Pinnacle's no-vig price to within about 1 point
+  (ρ 0.997-0.999). It adds nothing to Pinnacle out of fold (pooled n = 484).
+- **No disagreement to test:** an hour before the start the two never differed by 3 points, so the test of who
+  follows whom never had a case.
+- **NBA:** Kalshi and Polymarket are interchangeable.
+- **Spreads and totals:** three days out, the exchanges' lines sit within a third of a point of the book's.
+- **Jev:** blind Jev trails every market and sides with none. Its agreement follows how much of a sport's strength
+  is reputation: ρ about 0.6 in college football, 0.3-0.4 in the NHL and NBA.
 
 Polymarket pays market makers to quote near its price, and practitioners say sports quotes are copied from sharp
 sportsbooks such as Pinnacle. If so, the "wisdom of the crowd" Jev was being compared with may be largely a
@@ -17,13 +27,15 @@ bookmaker's line. A **live collector** records three forecasters for every game,
 | Source | What | When |
 |---|---|---|
 | **Pinnacle** (+ Matchbook exchange) | no-vig moneyline, via The Odds API | early in the day, 60 min and 5 min before each start |
-| **Polymarket** | 1-minute price history and the result | fetched after the games |
+| **Polymarket** | 1-minute price history and the result (data API since 12-23; the CLOB history API was retired) | fetched after the games, daily at 04:00 CT |
 | **Jev** | blind answer: told only the league, "Away vs. Home" and the date | once per game, before it starts |
 
 - **Experiment 9:** NHL, 2026-10-06 to 12-05 ([pre-registration](docs/PREDICTIONS-NHL.md)). The plan expected about
-  400 games by its original stop date of 11-05, which overstated the schedule: 193 were usable by then. On 11-17, before
-  any measure was computed, collection was extended to 12-05 (ADC-015). That day's count was 253 usable games, with
-  about 360 projected.
+  400 games by its original stop date of 11-05, which overstated the schedule: 193 were usable by then. On 11-17,
+  before any measure was computed, collection was extended to 12-05 (ADC-015). Final: 341 usable games.
+- **Experiment 9b (running):** the NHL replication sample, 12-06 to 04-10, scored once after 04-10 and never pooled.
+  Each prediction gets a verdict match and an estimate-consistency check, with no overall pass/fail (amendment
+  2026-12-23). Experiment 9's saved report (`docs/reports/`) must be reproduced exactly in April.
 - **Experiment 10:** MLB postseason, Division Series through the World Series, a pilot of about 20 games
   ([pre-registration](docs/PREDICTIONS-MLB.md)).
 - **Experiment 12:** NCAA football, every game with an AP Top 25 team on Saturdays from 10-10 to 12-05, pooled with NHL
@@ -50,7 +62,8 @@ Pre-registered tests:
   Jev's agreement with the closing crowd lower in the NBA than in college football?
 
 Agreement alone cannot separate copying from two good forecasters reaching the same answer, so C2 and C3 are the
-decisive tests.
+decisive tests. C2 came out null, as copying predicts. C3 could not be run, because the two prices never diverged
+enough.
 
 ## Headline findings so far
 
@@ -64,10 +77,16 @@ decisive tests.
 | N-001 | Is the tennis result specific to Jev? | No. A free local 9B model (Nimble) matches Jev's AUC within ±0.01 and orders matches like it (ρ 0.83-0.86). |
 | G-001 | Tonight's games, 27 resolved (counts only) | Nobody beat a coin flip: market Brier 0.249, Jev 0.264. |
 | K-001 | Pop culture, question and options only | The crowd wins easily: Brier 0.071 against Jev's 0.190; top pick right in 11 of 12 events against Jev's 3. |
+| M-001 | MLB postseason (n = 18, descriptive) | Polymarket and Pinnacle nearly identical; Jev near a coin flip. |
+| L-001 | NHL (341) and college football (125): crowd or book? | The book. ρ 0.997-0.999, Polymarket adds nothing out of fold (pooled n = 484), no hour-out gap ever reached 3 points. Jev trails both (AUC 0.57-0.69 vs 0.67-0.78) and sides with neither; it tracks the book more in college football (J4). |
+| L-002 | College football spreads and totals, three days out (113 games) | Kalshi and Polymarket lines within about 0.3 points of Pinnacle's and equally accurate. Jev's margins are half-size (SD 6.4 vs 12.5), miss by 4.5 more points, and reach r 0.54 with the spread (predicted ≥ 0.60: failed). No edge against the line. |
+| L-003 | NBA, free sources (315 games) | Polymarket and Kalshi interchangeable (ρ 0.999). Jev AUC 0.57 vs 0.75, agreement ρ 0.30, far below college football (X6). |
 
 **What carries across:** with only a matchup in the state, Jev expresses a **reputational prior**. The question type
 and wording decide how that prior is expressed, not what it knows. The crowd's edge is current information: 2026
-form, injuries, lineups.
+form, injuries, lineups. That prior agrees with the market most where a sport's strength gaps follow long-standing
+reputation (college football) and least where they follow rosters and form (NBA, NHL). In sports, "the crowd" Jev is
+compared with is, to within a point, the bookmaker.
 
 ## Run it locally
 
@@ -86,7 +105,8 @@ printf 'AI_GATEWAY_API_KEY=...\nODDS_API_KEY=...\n' > .env        # Vercel AI Ga
 .venv/bin/python -m unittest discover tests               # statistics and the live analyses on synthetic data
 ```
 
-No Polymarket account is needed: its Gamma and CLOB APIs are public. Results in `runs/` are regenerable and gitignored.
+No Polymarket account is needed: its Gamma and data APIs are public. The CLOB price-history API used until 12-10
+was retired; its replacement keeps 1-minute history for only about 7 days, so the daily collect matters. Results in `runs/` are regenerable and gitignored.
 The Odds API free tier has no historical odds, so the Pinnacle comparison is collected going forward.
 
 ## Architecture
@@ -118,8 +138,8 @@ The Odds API free tier has no historical odds, so the Pinnacle comparison is col
   sharp book, and across a knowledge cutoff.
 - **Prompt design for structured-output models.** Question type mattered only when the model had little to go on. An
   instruction about information the model can't see (e.g. "consider home field") made its ordering worse, not better.
-- **Reading prediction markets.** Experiments 9, 10 and 12 measure how much of a sports market's price is its own crowd
-  and how much is a relayed bookmaker line.
+- **Reading prediction markets.** In the sports measured here, a Polymarket or Kalshi game price is, to within a
+  point, a sharp book's line. Treat it as the book's forecast, not as an independent crowd.
 
 ## Research directions
 
@@ -140,6 +160,7 @@ crowd-calibration/
   analyze_live.py  analyze_spreads.py  analyze_nba.py                                                    live analyses
   docs/PREDICTIONS-*.md   pre-registrations (committed before each run)
   docs/ADC.md             architecture decisions
+  docs/reports/           saved reports of closed experiments (the 9b reference)
   tests/FINDINGS.md       the empirical record, including failed predictions and corrections
   tests/test_stats.py  tests/test_analyze_live.py  tests/test_analyze_spreads.py  tests/test_analyze_nba.py
   tests/test_nba_free.py
