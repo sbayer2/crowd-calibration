@@ -21,6 +21,38 @@ that failed.
   football (ρ about 0.6) than in the NHL and NBA (0.3-0.4), as predicted from reputation-driven strength gaps; the
   mechanism itself was not measured.
 
+### Kalshi and Polymarket against the book: what was measured, and how to read it
+
+| Exchange and market | Compared directly with Pinnacle? | Result |
+|---|---|---|
+| Polymarket moneylines (NHL, college football, MLB) | Yes, 484 games (L-001, M-001) | Within about 1 percentage point of Pinnacle's no-vig price. Adds nothing out of fold. Never 3 points apart an hour before the start. |
+| Kalshi spreads and totals, college football, three days out | Yes, 111 games (L-002) | Within about 0.3 points of Pinnacle's line (r 0.9994), and no more accurate against the final score. |
+| Kalshi moneylines, NBA | **No.** That arm had no sportsbook (L-003) | Equal to Polymarket to within half a point (ρ 0.999). |
+
+- **Kalshi:** the evidence for the book's price is direct for spreads and totals. For moneylines it is indirect:
+  Kalshi equals Polymarket in the NBA, and Polymarket equals Pinnacle in the other sports.
+- **The exchanges are not sportsbooks.**
+  - On Kalshi and Polymarket, traders take each other's sides.
+  - A sportsbook sets its own line, takes the other side of every bet, and builds its margin into the odds.
+- **What their sports prices carry:** the sharp book's line without the margin. The match is to Pinnacle's no-vig
+  price.
+- **Where the crowd is:** it exists, but upstream. Pinnacle's line moves on sharp bettors' money, and the exchanges
+  relay that price rather than adding information of their own.
+- **The likely mechanism** is market makers quoting off sportsbook lines (Polymarket pays liquidity rewards for
+  quoting). It is not measured here.
+
+**Where the data stop.**
+- **Copying vs. convergence:** agreement cannot by itself separate copying from two efficient markets reaching the
+  same answer.
+  - The C2 null and the absence of any divergence are what copying predicts.
+  - The direct test of who moves first (C3) never had a case.
+- **Sports only:** where there is no book to follow, the crowd carried its own information. That covers pop culture
+  (K-001) and long-range events (C-001).
+- **What would settle it:**
+  - Kalshi against Pinnacle on moneylines directly.
+  - Who moves first around injury and lineup news, with Pinnacle snapshotted far more often than three times a day.
+  - What the exchanges do when Pinnacle takes a game off the board.
+
 Polymarket pays market makers to quote near its price, and practitioners say sports quotes are copied from sharp
 sportsbooks such as Pinnacle. If so, the "wisdom of the crowd" Jev was being compared with may be largely a
 bookmaker's line. A **live collector** records three forecasters for every game, going forward:
