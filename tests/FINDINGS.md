@@ -793,8 +793,11 @@ with at least 100 usable games (amendment 10-18).
     (ρ ≈ 0.3-0.4). This is J4, pre-registered with this mechanism.
   - The mechanism is supported by the direction, not measured directly. Programme reputation was not scored
     separately.
-- **J2's null** means the early line and the close are too similar here (ρ 0.99+) for Jev's distance to them to
-  separate.
+- **J2's null.** The early line and the close are too similar for Jev's distance to them to separate.
+  - Pinnacle's early-to-T−5 rank correlation is 0.981 in the NHL and 0.997 in college football. The mean move is
+    1.4 points and 1.0 point; 10% and 6% of games move 3 points or more.
+  - *Correction, 2026-12-26:* this line first said "ρ 0.99+" without the number having been computed. The NHL
+    value is 0.981.
 - **Strength of the claim.** These are single samples, one season of each sport, with bootstrap CIs; not multi-seed.
   Experiment 9b (NHL, 12-06 to 04-10, scored once after 04-10, criterion pre-registered on 12-23) is the replication.
 
