@@ -37,6 +37,17 @@ bookmaker's line. A **live collector** records three forecasters for every game,
 - **Experiment 9b (running):** the NHL replication sample, 12-06 to 04-10, scored once after 04-10 and never pooled.
   Each prediction gets a verdict match and an estimate-consistency check, with no overall pass/fail (amendment
   2026-12-23). Experiment 9's saved report (`docs/reports/`) must be reproduced exactly in April.
+  - **Progress, 2026-12-26 (counts only, no measures):**
+    - **Games:** 40 usable so far. 63 lack Pinnacle's last pre-game snapshot, and 1 lacks a Polymarket price.
+    - **Why so many are missing:** almost all were lost because the collecting Mac was off on most game evenings from
+      12-06 to 12-17. Coverage was complete from 12-18 to 12-21, and the league was on its holiday break 12-23 to
+      12-25.
+    - **Polymarket outage:** Polymarket retired its price-history API around 12-10. The collector switched to the
+      replacement on 12-23. Games from 12-06 to 12-15, whose 1-minute history had expired, use 5-minute prices; they
+      are flagged in the data.
+    - **Team names:** the matcher now ignores accents and periods, after Polymarket renamed two teams.
+    - All of these operational changes are recorded as dated amendments in the
+      [NHL plan](docs/PREDICTIONS-NHL.md).
 - **Experiment 10:** MLB postseason, Division Series through the World Series, a pilot of about 20 games
   ([pre-registration](docs/PREDICTIONS-MLB.md)).
 - **Experiment 12:** NCAA football, every game with an AP Top 25 team on Saturdays from 10-10 to 12-05, pooled with NHL
